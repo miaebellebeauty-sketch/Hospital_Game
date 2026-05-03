@@ -1,0 +1,987 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#0d1117;overflow-x:hidden;}
+#app{min-height:100vh;}
+.screen{display:none;width:100%;}
+.screen.active{display:block;}
+
+/* Hospital wall background tile */
+.hosp-bg{
+  background-color:#0a1628;
+  background-image:
+    linear-gradient(rgba(10,22,40,0.96),rgba(13,17,23,0.98)),
+    repeating-linear-gradient(90deg,transparent,transparent 59px,rgba(88,166,255,0.05) 59px,rgba(88,166,255,0.05) 60px),
+    repeating-linear-gradient(0deg,transparent,transparent 59px,rgba(88,166,255,0.05) 59px,rgba(88,166,255,0.05) 60px);
+}
+.room-er{background:linear-gradient(160deg,#0a1628 0%,#0d1a2e 60%,#0d1117 100%);}
+.room-lab{background:linear-gradient(160deg,#0a2010 0%,#0d2818 60%,#0d1117 100%);}
+.room-rx{background:linear-gradient(160deg,#180a28 0%,#1a0a30 60%,#0d1117 100%);}
+.room-icu{background:linear-gradient(160deg,#281008 0%,#2a1508 60%,#0d1117 100%);}
+.room-tx{background:linear-gradient(160deg,#081828 0%,#0a1a2e 60%,#0d1117 100%);}
+.room-exit{background:linear-gradient(160deg,#082010 0%,#0a2818 60%,#0d1117 100%);}
+
+.hud{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(22,27,34,0.97);border-bottom:2px solid #1c2a3a;flex-wrap:wrap;gap:6px;}
+.hud-txt{color:#e6edf3;font-size:12px;font-weight:600;}
+.hud-score{background:#1f6feb;color:#fff;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:600;}
+.hosp-banner{background:rgba(22,27,34,0.95);border-bottom:2px solid #1f6feb;padding:6px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.hosp-cross{color:#f85149;font-size:20px;font-weight:900;line-height:1;}
+.hosp-name{color:#58a6ff;font-size:11px;font-weight:700;letter-spacing:1.5px;}
+.hospital-room{padding:14px;min-height:auto;}
+@media(min-width:600px){.hospital-room{min-height:480px;}}
+.room-header{color:#58a6ff;font-size:14px;font-weight:700;margin-bottom:10px;text-align:center;letter-spacing:.5px;}
+.speech-bubble{background:rgba(22,27,34,0.95);border:1.5px solid #30363d;border-radius:12px;padding:9px 13px;font-size:12px;color:#e6edf3;line-height:1.6;margin-bottom:9px;}
+.speaker{font-weight:700;color:#58a6ff;display:block;margin-bottom:3px;}
+.info-card{background:rgba(22,27,34,0.9);border:1px solid #30363d;border-radius:10px;padding:9px 11px;margin:5px 0;}
+.card-title{font-size:11px;font-weight:700;margin-bottom:4px;}
+.card-body{font-size:11px;color:#8b949e;line-height:1.65;}
+.q-label{color:#e6edf3;font-size:13px;font-weight:600;margin:10px 0 6px;}
+.q-hint{color:#8b949e;font-size:12px;margin-bottom:8px;}
+.opt{display:block;width:100%;margin:4px 0;padding:8px 12px;border-radius:8px;border:1.5px solid #30363d;background:rgba(22,27,34,0.85);color:#e6edf3;font-size:12px;cursor:pointer;text-align:left;transition:all .15s;}
+.opt:hover{border-color:#58a6ff;background:#1c2a3a;}
+.opt.correct{background:#0d2818;border-color:#3fb950;color:#3fb950;pointer-events:none;}
+.opt.wrong{background:#2d0e0e;border-color:#f85149;color:#f85149;pointer-events:none;}
+.feedback{font-size:12px;padding:8px 10px;border-radius:8px;margin:5px 0;display:none;line-height:1.5;}
+.feedback.ok{display:block;background:#0d2818;color:#3fb950;border:1px solid #3fb950;}
+.feedback.err{display:block;background:#2d0e0e;color:#f85149;border:1px solid #f85149;}
+.next-btn{background:#238636;color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:13px;cursor:pointer;margin-top:8px;display:none;}
+.next-btn:hover{background:#2ea043;}
+.next-btn.show{display:inline-block;}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;margin:2px;}
+.bb{background:#1c2a3a;color:#58a6ff;border:1px solid #1f6feb;}
+.br{background:#2d1a1a;color:#f85149;border:1px solid #f85149;}
+.bg{background:#0d2818;color:#3fb950;border:1px solid #3fb950;}
+.by{background:#2d2200;color:#e3b341;border:1px solid #e3b341;}
+.bp{background:#1e1a3a;color:#a371f7;border:1px solid #a371f7;}
+.stat-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
+.stat-box{background:rgba(22,27,34,0.9);border:1px solid #30363d;border-radius:8px;padding:8px;text-align:center;}
+.stat-val{font-size:15px;font-weight:700;color:#58a6ff;}
+.stat-lbl{font-size:10px;color:#8b949e;margin-top:2px;}
+.progress-track{display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.step-dot{width:26px;height:26px;border-radius:50%;border:2px solid #30363d;background:rgba(22,27,34,0.8);display:flex;align-items:center;justify-content:center;font-size:10px;color:#8b949e;}
+.step-dot.done{background:#0d2818;border-color:#3fb950;color:#3fb950;}
+.step-dot.active{background:#1c2a3a;border-color:#58a6ff;color:#58a6ff;}
+.flex-row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;}
+/* INTRO */
+.intro-slide{display:none;width:100%;min-height:auto;flex-direction:column;align-items:center;justify-content:flex-start;padding:14px 16px;}
+.intro-slide.active{display:flex;}
+@media(min-width:600px){.intro-slide{min-height:560px;padding:18px 20px;}}
+.vbar-wrap{height:4px;background:#21262d;border-radius:2px;margin-bottom:14px;overflow:hidden;width:100%;max-width:500px;}
+.vbar-fill{height:4px;background:#58a6ff;border-radius:2px;}
+.slide-title{color:#58a6ff;font-size:17px;font-weight:700;text-align:center;margin-bottom:6px;}
+.slide-sub{color:#8b949e;font-size:12px;text-align:center;margin-bottom:12px;}
+.slide-scene{width:100%;max-width:520px;}
+.intro-nav{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap;}
+.ibtn{background:rgba(22,27,34,0.9);border:1.5px solid #30363d;color:#e6edf3;border-radius:8px;padding:7px 16px;font-size:12px;cursor:pointer;}
+.ibtn:hover{border-color:#58a6ff;}
+.ibtn.primary{background:#1f6feb;border-color:#1f6feb;color:#fff;}
+.ibtn.primary:hover{background:#388bfd;}
+.ref-box{background:rgba(22,27,34,0.9);border:1px solid #30363d;border-radius:8px;padding:10px 12px;font-size:10px;color:#8b949e;line-height:2.1;margin-top:8px;}
+.mani-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0;}
+.mani-card{border-radius:8px;padding:8px 10px;font-size:11px;line-height:1.5;}
+/* decorative hospital lines on walls */
+.wall-line{width:100%;height:2px;background:linear-gradient(90deg,transparent,#1c2a3a 20%,#1c2a3a 80%,transparent);margin:4px 0;opacity:.5;}
+
+/* ── RESPONSIVE MÓVIL ── */
+@media(max-width:599px){
+  .flex-row{flex-direction:column;gap:8px;}
+  .flex-row>div:first-child{display:none;} /* oculta SVG decorativo en móvil */
+  .stat-row{grid-template-columns:1fr 1fr;}
+  .mani-grid{grid-template-columns:1fr;}
+  .hosp-name{font-size:9px;letter-spacing:.5px;}
+  .room-header{font-size:13px;}
+  .speech-bubble{font-size:11px;padding:7px 10px;}
+  .opt{font-size:11px;padding:7px 10px;}
+  .q-label{font-size:12px;}
+  .q-hint{font-size:11px;}
+  .slide-title{font-size:15px;}
+  .intro-nav{flex-direction:column;align-items:center;}
+  .ibtn{width:100%;max-width:280px;text-align:center;}
+  /* Grids de 2 col a 1 col en móvil */
+  div[style*="grid-template-columns:1fr 1fr"]{display:grid!important;grid-template-columns:1fr!important;}
+  .ref-box{font-size:9px;}
+  #g-final>div{padding:12px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══════════ INTRO ══════════ -->
+<div class="screen active hosp-bg" id="intro-screen">
+
+  <!-- SL0: Portada -->
+  <div class="intro-slide active" id="sl0">
+    <div class="slide-scene" style="text-align:center;">
+      <!-- Hospital facade SVG -->
+      <svg width="320" height="190" viewBox="0 0 320 190" style="display:block;margin:0 auto 14px;">
+        <rect x="0" y="0" width="320" height="190" fill="#0a1628"/>
+        <!-- sky -->
+        <rect x="0" y="0" width="320" height="80" fill="#0d1a2e"/>
+        <!-- building -->
+        <rect x="40" y="50" width="240" height="140" fill="#161b22" stroke="#1c2a3a" stroke-width="1.5"/>
+        <!-- roof cross -->
+        <rect x="148" y="30" width="24" height="50" rx="4" fill="#1f6feb"/>
+        <rect x="136" y="42" width="48" height="26" rx="4" fill="#1f6feb"/>
+        <text x="160" y="62" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">+</text>
+        <!-- windows -->
+        <rect x="58" y="70" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <rect x="98" y="70" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <rect x="194" y="70" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <rect x="234" y="70" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <rect x="58" y="108" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <rect x="234" y="108" width="28" height="22" rx="3" fill="#1c2a3a" stroke="#58a6ff" stroke-width="1"/>
+        <!-- door -->
+        <rect x="132" y="138" width="56" height="52" rx="4" fill="#0d1117" stroke="#1f6feb" stroke-width="2"/>
+        <rect x="140" y="145" width="18" height="36" rx="2" fill="#1c2a3a"/>
+        <rect x="162" y="145" width="18" height="36" rx="2" fill="#1c2a3a"/>
+        <circle cx="162" cy="163" r="3" fill="#e3b341"/>
+        <!-- EMERGENCY sign -->
+        <rect x="85" y="128" width="66" height="14" rx="3" fill="#f85149"/>
+        <text x="118" y="139" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">URGENCIAS</text>
+        <!-- sign board -->
+        <rect x="85" y="155" width="150" height="16" rx="3" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+        <text x="160" y="166" text-anchor="middle" fill="#8b949e" font-size="8">Paciente: Max Ramírez, 4 años</text>
+        <!-- doctors -->
+        <ellipse cx="15" cy="152" rx="9" ry="10" fill="#f5cba7"/>
+        <rect x="8" y="160" width="14" height="18" rx="3" fill="#fff"/>
+        <rect x="4" y="162" width="7" height="12" rx="2" fill="#fff"/>
+        <rect x="18" y="162" width="7" height="12" rx="2" fill="#fff"/>
+        <rect x="10" y="176" width="4" height="12" rx="2" fill="#2c3e50"/>
+        <rect x="16" y="176" width="4" height="12" rx="2" fill="#2c3e50"/>
+        <rect x="7" y="144" width="16" height="11" rx="6" fill="#2c3e50"/>
+        <circle cx="12" cy="150" r="1.5" fill="#fff"/><circle cx="19" cy="150" r="1.5" fill="#fff"/>
+        <rect x="10" y="164" width="8" height="2" rx="1" fill="#f85149"/>
+        <ellipse cx="305" cy="152" rx="9" ry="10" fill="#deb887"/>
+        <rect x="298" y="160" width="14" height="18" rx="3" fill="#fff"/>
+        <rect x="294" y="162" width="7" height="12" rx="2" fill="#fff"/>
+        <rect x="308" y="162" width="7" height="12" rx="2" fill="#fff"/>
+        <rect x="300" y="176" width="4" height="12" rx="2" fill="#2c3e50"/>
+        <rect x="306" y="176" width="4" height="12" rx="2" fill="#2c3e50"/>
+        <ellipse cx="305" cy="145" rx="8" ry="6" fill="#5c3317"/>
+        <circle cx="301" cy="151" r="1.5" fill="#2c3e50"/><circle cx="309" cy="151" r="1.5" fill="#2c3e50"/>
+        <rect x="300" y="164" width="8" height="2" rx="1" fill="#f85149"/>
+      </svg>
+      <div class="slide-title" style="font-size:20px;">Agammaglobulinemia ligada al cromosoma X (XLA)</div>
+      <div class="slide-sub">Inmunodeficiencia primaria · Enfermedad de Bruton<br>Módulo educativo — Basado en fuentes primarias verificadas</div>
+      <div style="color:#8b949e;font-size:10px;margin-bottom:10px;">StatPearls NCBI 2023 · J Human Immunity 2025 · IPOPI 2008 · Medscape 2024</div>
+      <div class="vbar-wrap" style="max-width:340px;margin:6px auto;"><div class="vbar-fill" style="width:0%"></div></div>
+      <div style="color:#8b949e;font-size:11px;margin:4px 0 12px;">Introducción: 9 diapositivas — repasa antes de jugar</div>
+      <div class="intro-nav"><button class="ibtn primary" onclick="nextSlide()">Comenzar introducción →</button></div>
+    </div>
+  </div>
+
+  <!-- SL1: ¿Qué es XLA? + Fisiopatología comparativa -->
+  <div class="intro-slide" id="sl1">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:11%"></div></div>
+      <div class="slide-title">¿Qué es la XLA?</div>
+      <div class="slide-sub">Patología base — Fisiopatología comparativa</div>
+      <div style="background:rgba(22,27,34,0.9);border:1px solid #30363d;border-radius:10px;padding:12px;margin-bottom:10px;">
+        <!-- NORMAL -->
+        <div style="color:#3fb950;font-size:11px;font-weight:700;margin-bottom:6px;">✅ MADURACIÓN NORMAL de linfocitos B</div>
+        <svg width="100%" height="58" viewBox="0 0 560 58">
+          <defs>
+            <marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#3fb950"/></marker>
+            <marker id="arx" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#30363d"/></marker>
+          </defs>
+          <circle cx="30" cy="29" r="18" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="30" y="26" text-anchor="middle" fill="#3fb950" font-size="8" font-weight="600">Célula</text>
+          <text x="30" y="36" text-anchor="middle" fill="#3fb950" font-size="8">prog.</text>
+          <line x1="50" y1="29" x2="68" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <circle cx="92" cy="29" r="18" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="92" y="26" text-anchor="middle" fill="#3fb950" font-size="8">Linfocito</text>
+          <text x="92" y="36" text-anchor="middle" fill="#3fb950" font-size="8">Pro-B</text>
+          <line x1="112" y1="29" x2="130" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <circle cx="154" cy="29" r="18" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="154" y="26" text-anchor="middle" fill="#3fb950" font-size="8">Linfocito</text>
+          <text x="154" y="36" text-anchor="middle" fill="#3fb950" font-size="8">Pre-B</text>
+          <line x1="174" y1="29" x2="192" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <circle cx="218" cy="29" r="20" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="218" y="24" text-anchor="middle" fill="#3fb950" font-size="8">Linfocito B</text>
+          <text x="218" y="34" text-anchor="middle" fill="#3fb950" font-size="8">inmaduro</text>
+          <line x1="240" y1="29" x2="258" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <circle cx="285" cy="29" r="22" fill="#0d2818" stroke="#3fb950" stroke-width="2"/>
+          <text x="285" y="24" text-anchor="middle" fill="#3fb950" font-size="8" font-weight="600">Linfocito B</text>
+          <text x="285" y="34" text-anchor="middle" fill="#3fb950" font-size="8" font-weight="600">maduro</text>
+          <line x1="309" y1="29" x2="327" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <rect x="332" y="12" width="55" height="34" rx="5" fill="#0d2818" stroke="#3fb950" stroke-width="1"/>
+          <text x="359" y="25" text-anchor="middle" fill="#3fb950" font-size="8">IgG IgM</text>
+          <text x="359" y="35" text-anchor="middle" fill="#3fb950" font-size="8">IgA IgE ✓</text>
+          <line x1="389" y1="29" x2="407" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar)"/>
+          <rect x="410" y="12" width="65" height="34" rx="5" fill="#0d2818" stroke="#3fb950" stroke-width="1"/>
+          <text x="442" y="25" text-anchor="middle" fill="#3fb950" font-size="8">Células</text>
+          <text x="442" y="35" text-anchor="middle" fill="#3fb950" font-size="8">plasmáticas ✓</text>
+        </svg>
+        <!-- XLA -->
+        <div style="color:#f85149;font-size:11px;font-weight:700;margin:10px 0 6px;">❌ EN XLA — Sin BTK funcional (Xq21.3–Xq22)</div>
+        <svg width="100%" height="68" viewBox="0 0 560 68">
+          <defs>
+            <marker id="ar2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#3fb950"/></marker>
+            <marker id="arno" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#30363d" opacity=".4"/></marker>
+          </defs>
+          <circle cx="30" cy="29" r="18" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="30" y="26" text-anchor="middle" fill="#3fb950" font-size="8" font-weight="600">Célula</text>
+          <text x="30" y="36" text-anchor="middle" fill="#3fb950" font-size="8">prog.</text>
+          <line x1="50" y1="29" x2="68" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <circle cx="92" cy="29" r="18" fill="#0d2818" stroke="#3fb950" stroke-width="1.5"/>
+          <text x="92" y="26" text-anchor="middle" fill="#3fb950" font-size="8">Linfocito</text>
+          <text x="92" y="36" text-anchor="middle" fill="#3fb950" font-size="8">Pro-B</text>
+          <line x1="112" y1="29" x2="130" y2="29" stroke="#3fb950" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <!-- PRE-B BLOQUEADO -->
+          <circle cx="154" cy="29" r="20" fill="#2d0808" stroke="#f85149" stroke-width="2.5"/>
+          <text x="154" y="22" text-anchor="middle" fill="#f85149" font-size="8" font-weight="700">Linfocito</text>
+          <text x="154" y="31" text-anchor="middle" fill="#f85149" font-size="8" font-weight="700">Pre-B</text>
+          <text x="154" y="41" text-anchor="middle" fill="#f85149" font-size="7">⛔ BTK</text>
+          <!-- BLOQUEO flecha tachada -->
+          <line x1="176" y1="18" x2="200" y2="40" stroke="#f85149" stroke-width="2.5"/>
+          <line x1="200" y1="18" x2="176" y2="40" stroke="#f85149" stroke-width="2.5"/>
+          <!-- resto desactivado -->
+          <circle cx="218" cy="29" r="20" fill="#161b22" stroke="#30363d" stroke-width="1" opacity=".4"/>
+          <text x="218" y="24" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">Linfocito B</text>
+          <text x="218" y="34" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">inmaduro</text>
+          <line x1="240" y1="29" x2="258" y2="29" stroke="#30363d" stroke-width="1" stroke-dasharray="4" opacity=".4" marker-end="url(#arno)"/>
+          <circle cx="285" cy="29" r="22" fill="#161b22" stroke="#30363d" stroke-width="1" opacity=".4"/>
+          <text x="285" y="24" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">Linfocito B</text>
+          <text x="285" y="34" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">maduro ↓↓</text>
+          <line x1="309" y1="29" x2="327" y2="29" stroke="#30363d" stroke-width="1" stroke-dasharray="4" opacity=".4" marker-end="url(#arno)"/>
+          <rect x="332" y="12" width="55" height="34" rx="5" fill="#161b22" stroke="#30363d" stroke-width="1" opacity=".4"/>
+          <text x="359" y="25" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">IgG IgM</text>
+          <text x="359" y="35" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">IgA ↓↓</text>
+          <line x1="389" y1="29" x2="407" y2="29" stroke="#30363d" stroke-width="1" stroke-dasharray="4" opacity=".4" marker-end="url(#arno)"/>
+          <rect x="410" y="12" width="65" height="34" rx="5" fill="#161b22" stroke="#30363d" stroke-width="1" opacity=".4"/>
+          <text x="442" y="25" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">Células</text>
+          <text x="442" y="35" text-anchor="middle" fill="#30363d" font-size="8" opacity=".5">plasmáticas ✗</text>
+          <text x="154" y="60" text-anchor="middle" fill="#f85149" font-size="9" font-weight="600">Sin BTK → bloqueo en Linfocito Pre-B → ↓↓ Linfocitos B maduros → ↓↓ inmunoglobulinas</text>
+        </svg>
+      </div>
+      <div class="info-card">
+        <div class="card-title" style="color:#58a6ff;">Definición <span style="color:#1f6feb;">[1]</span></div>
+        <div class="card-body">La XLA (Agammaglobulinemia ligada al X) o <b style="color:#e6edf3;">enfermedad de Bruton</b> es una inmunodeficiencia primaria humoral. La mutación del gen <b style="color:#e3b341;">BTK</b> en Xq21.3–Xq22 bloquea la maduración del Linfocito Pre-B hacia Linfocito B maduro, produciendo una disminución de los Linfocitos B maduros e inmunoglobulinas séricas.</div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL2: Etiología y patogenia -->
+  <div class="intro-slide" id="sl2">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:22%"></div></div>
+      <div class="slide-title">Etiología y Patogenia</div>
+      <div class="slide-sub">Gen BTK y mecanismo molecular</div>
+      <svg width="100%" height="78" viewBox="0 0 500 78" style="margin-bottom:10px;">
+        <rect x="0" y="0" width="500" height="78" rx="8" fill="rgba(22,27,34,0.9)"/>
+        <rect x="8" y="28" width="484" height="22" rx="11" fill="#1c2a3a" stroke="#1f6feb" stroke-width="1"/>
+        <rect x="170" y="14" width="100" height="50" rx="8" fill="#1e1a3a" stroke="#a371f7" stroke-width="2"/>
+        <text x="220" y="34" text-anchor="middle" fill="#a371f7" font-size="11" font-weight="700">BTK</text>
+        <text x="220" y="46" text-anchor="middle" fill="#a371f7" font-size="9">Xq21.3 – Xq22</text>
+        <text x="220" y="57" text-anchor="middle" fill="#6e76ad" font-size="8">Cientos de mutaciones</text>
+        <text x="8" y="74" fill="#8b949e" font-size="9">Cromosoma X — herencia recesiva ligada al X — afecta casi exclusivamente varones</text>
+      </svg>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="info-card" style="margin:0;">
+          <div class="card-title" style="color:#a371f7;">Función de BTK <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">BTK es una tirosina quinasa citoplasmática que actúa como transductor de señal activando el complejo pre-BCR. Sin BTK, el Linfocito Pre-B no recibe señal de maduración y no se diferencia en Linfocito B maduro.</div>
+        </div>
+        <div class="info-card" style="margin:0;">
+          <div class="card-title" style="color:#f85149;">Herencia <span style="color:#1f6feb;">[1,4]</span></div>
+          <div class="card-body">Recesiva ligada al X. Varones hemicigotos (una sola copia mutada del gen BTK) desarrollan la enfermedad. Mujeres portadoras heterocigotas son asintomáticas. ~10% de casos: agammaglobulinemia autosómica recesiva (ARA).</div>
+        </div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL3: Epidemiología -->
+  <div class="intro-slide" id="sl3">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:33%"></div></div>
+      <div class="slide-title">Epidemiología</div>
+      <div class="slide-sub">Datos globales y Colombia</div>
+      <div class="stat-row" style="margin-bottom:10px;">
+        <div class="stat-box"><div class="stat-val" style="font-size:12px;">1:100.000–200.000</div><div class="stat-lbl">Incidencia global (nacidos vivos) <span style="color:#1f6feb;">[1]</span></div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#f85149;">Solo ♂</div><div class="stat-lbl">Varones (ligada al X)</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#e3b341;font-size:14px;">6–9 m</div><div class="stat-lbl">Inicio infecciones (agotamiento IgG materna) <span style="color:#1f6feb;">[1]</span></div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#a371f7;font-size:14px;">2,5 años</div><div class="stat-lbl">Edad media de diagnóstico <span style="color:#1f6feb;">[1]</span></div></div>
+      </div>
+      <div class="info-card">
+        <div class="card-title" style="color:#58a6ff;">Colombia — contexto <span style="color:#1f6feb;">[4]</span></div>
+        <div class="card-body">En Colombia y Latinoamérica las inmunodeficiencias primarias son subdiagnosticadas y subregistradas. No existe un registro nacional unificado. Casi todos los casos se diagnostican antes de los 5 años, pero el retraso es frecuente. Cualquier retraso supone riesgo de infecciones crónicas resistentes y daño de órganos terminales. No se conoce predisposición étnica definida.</div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL4: Fisiopatología cascada -->
+  <div class="intro-slide" id="sl4">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:44%"></div></div>
+      <div class="slide-title">Proceso Fisiopatológico y Evolución</div>
+      <div class="slide-sub">Cascada desde la mutación hasta las infecciones</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+        <div class="info-card" style="border-left:3px solid #f85149;border-radius:0 8px 8px 0;margin:0;">
+          <div class="card-title" style="color:#f85149;">① Mutación BTK (Xq21.3–Xq22) <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">Cientos de mutaciones distintas (missense, deleción, inserción, codón de parada prematuro). Ninguna se correlaciona con más del 3% de los casos.</div>
+        </div>
+        <div class="info-card" style="border-left:3px solid #e3b341;border-radius:0 8px 8px 0;margin:0;">
+          <div class="card-title" style="color:#e3b341;">② Bloqueo Pre-B → Linfocito B maduro <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">Sin BTK, el pre-BCR no se activa. La diferenciación se detiene en Linfocito Pre-B. Médula ósea: Pre-B presentes. Sangre periférica: Linfocitos B maduros &lt;1–2%.</div>
+        </div>
+        <div class="info-card" style="border-left:3px solid #a371f7;border-radius:0 8px 8px 0;margin:0;">
+          <div class="card-title" style="color:#a371f7;">③ Agammaglobulinemia <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">Sin Linfocitos B maduros → sin células plasmáticas → IgG, IgM, IgA, IgE séricas peligrosamente bajas o indetectables (&gt;2 desviaciones estándar bajo la media).</div>
+        </div>
+        <div class="info-card" style="border-left:3px solid #3fb950;border-radius:0 8px 8px 0;margin:0;">
+          <div class="card-title" style="color:#3fb950;">④ Infecciones desde 6–9 meses <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">La IgG materna protege los primeros meses. Al agotarse, sin anticuerpos propios, el paciente queda vulnerable. Infecciones recurrentes que frecuentemente requieren hospitalización.</div>
+        </div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL5: Cambios micro y macroscópicos -->
+  <div class="intro-slide" id="sl5">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:55%"></div></div>
+      <div class="slide-title">Cambios Micro y Macroscópicos</div>
+      <div class="slide-sub">Hallazgos observables en tejidos</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="info-card">
+          <div class="card-title" style="color:#3fb950;">Cambios Macroscópicos <span style="color:#1f6feb;">[1,2]</span></div>
+          <div class="card-body">
+            <span class="badge bg">Amígdalas atróficas/ausentes</span>
+            <span class="badge bg">Adenoides pequeñas</span>
+            <span class="badge bg">Ganglios linfáticos no palpables</span>
+            <span class="badge bg">Bazo: zona B depletada</span>
+            <div style="margin-top:6px;font-size:10px;">Al examen físico: ausencia de tejido linfoide incluso ante infección activa.</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="card-title" style="color:#a371f7;">Cambios Microscópicos <span style="color:#1f6feb;">[1,6]</span></div>
+          <div class="card-body">
+            <div style="background:rgba(13,17,23,0.8);border-left:2px solid #a371f7;padding:5px 7px;border-radius:0 4px 4px 0;font-size:10px;color:#8b949e;margin-bottom:5px;">
+              Ganglio linfático H&E: Centros germinales (GC) atróficos, zonas del manto (MTZ) concéntricas gruesas, zonas marginales (MGZ) no reactivas. <span style="color:#a371f7;">[6]</span>
+            </div>
+            <span class="badge bp">Sin células plasmáticas</span>
+            <span class="badge bp">Sin centros germinales</span>
+            <span class="badge bp">Pre-B en médula ósea</span>
+            <span class="badge bp">T y NK normales</span>
+          </div>
+        </div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL6: Manifestaciones clínicas -->
+  <div class="intro-slide" id="sl6">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:66%"></div></div>
+      <div class="slide-title">Manifestaciones Clínicas</div>
+      <div class="slide-sub">Por sistema — relacionadas con la fisiopatología</div>
+      <div class="mani-grid" style="margin-bottom:8px;">
+        <div class="mani-card" style="background:#1a0808;border-left:3px solid #f85149;">
+          <div style="color:#f85149;font-size:10px;font-weight:700;margin-bottom:4px;">🫁 Respiratorio <span style="color:#1f6feb;">[1]</span></div>
+          <div style="color:#8b949e;font-size:10px;">Neumonías bacterianas recurrentes · Sinusitis crónica · Otitis media purulenta · Bronquitis recurrente · Bronquiectasias (complicación tardía)</div>
+        </div>
+        <div class="mani-card" style="background:#0a180a;border-left:3px solid #3fb950;">
+          <div style="color:#3fb950;font-size:10px;font-weight:700;margin-bottom:4px;">🦠 Agentes causales frecuentes <span style="color:#1f6feb;">[1]</span></div>
+          <div style="color:#8b949e;font-size:10px;">Bacterias encapsuladas: S. pneumoniae · S. aureus · H. influenzae<br>Virus: enterovirus (poliovirus, coxsackievirus, ecovirus)<br>Parásitos: Giardia lamblia</div>
+        </div>
+        <div class="mani-card" style="background:#181808;border-left:3px solid #e3b341;">
+          <div style="color:#e3b341;font-size:10px;font-weight:700;margin-bottom:4px;">🧠 Neurológico <span style="color:#1f6feb;">[1]</span></div>
+          <div style="color:#8b949e;font-size:10px;">Meningoencefalitis crónica por enterovirus (grave). Sin IgG neutralizante, los enterovirus no son controlados y producen infección crónica y progresiva del SNC.</div>
+        </div>
+        <div class="mani-card" style="background:#08081a;border-left:3px solid #a371f7;">
+          <div style="color:#a371f7;font-size:10px;font-weight:700;margin-bottom:4px;">🦴 Articular / Gastrointestinal <span style="color:#1f6feb;">[1,3]</span></div>
+          <div style="color:#8b949e;font-size:10px;">Artritis séptica (S. aureus) · Artritis aséptica (Mycoplasma, Ureaplasma) · Diarrea crónica (Giardia lamblia) · Enteritis tipo Crohn descrita en XLA</div>
+        </div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL7: Diagnóstico -->
+  <div class="intro-slide" id="sl7">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:77%"></div></div>
+      <div class="slide-title">Diagnóstico</div>
+      <div class="slide-sub">Criterios diagnósticos basados en StatPearls 2023</div>
+      <div class="info-card" style="border-left:3px solid #58a6ff;border-radius:0 8px 8px 0;margin-bottom:8px;">
+        <div class="card-title" style="color:#58a6ff;">Evaluación diagnóstica <span style="color:#1f6feb;">[1]</span></div>
+        <div class="card-body">
+          <b style="color:#e6edf3;">Secuencia diagnóstica típica:</b><br>
+          <span class="badge bb">IgG, IgM, IgA séricas &gt;2 DE bajo la media para la edad</span>
+          <span class="badge bb">Linfocitos B CD19+/CD20+ en circulación &lt;1–2%</span>
+          <span class="badge bb">Sin respuesta a vacunas humorales (antígenos proteicos/polisacáridos)</span>
+          <span class="badge bb">Expresión de BTK ausente o muy baja en monocitos/plaquetas (Western blot o citometría)</span>
+          <span class="badge bb">Mutación causante de enfermedad en gen BTK confirmada por secuenciación</span>
+          <div style="margin-top:6px;font-size:10px;">Nota: Encontrar mutaciones en el gen BTK por sí solo no constituye diagnóstico definitivo.</div>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="card-title" style="color:#e3b341;">Diagnóstico diferencial <span style="color:#1f6feb;">[1]</span></div>
+        <div class="card-body">
+          <span class="badge by">Agammaglobulinemia autosómica recesiva (ARA)</span>
+          <span class="badge by">Inmunodeficiencia variable común (CVID)</span>
+          <span class="badge by">Hipogammaglobulinemia transitoria de la infancia</span>
+          <span class="badge by">Síndrome Hiper-IgM ligado al X</span>
+          <span class="badge by">SCID</span>
+        </div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL8: Tratamiento -->
+  <div class="intro-slide" id="sl8">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:88%"></div></div>
+      <div class="slide-title">Tratamiento</div>
+      <div class="slide-sub">Manejo de por vida — sin cura definitiva</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="info-card" style="margin:0;">
+          <div class="card-title" style="color:#58a6ff;">IVIG / SCIG — Primera línea <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">
+            <span class="badge bb">Dosis: 400–800 mg/kg c/3–4 semanas</span>
+            <span class="badge bg">Meta: Valle IgG &gt; 5 g/L</span>
+            <span class="badge bb">SCIG: menor incidencia reacciones adversas, valle IgG más estable</span>
+            <div style="margin-top:5px;font-size:10px;">Ajustar dosis en bronquiectasias o infecciones refractarias (ej. meningoencefalitis).</div>
+          </div>
+        </div>
+        <div class="info-card" style="margin:0;">
+          <div class="card-title" style="color:#f85149;">Contraindicaciones y cuidados <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body">
+            <span class="badge br">NO vacunas vivas: OPV, MMR, varicela, BCG, fiebre amarilla, rotavirus</span>
+            <div style="margin-top:5px;font-size:10px;color:#8b949e;">Reacciones inmediatas: cefalea, fiebre, mialgia, náuseas. Reacciones tardías graves: tromboembolismo, insuficiencia renal, meningitis aséptica, neutropenia.</div>
+          </div>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="card-title" style="color:#3fb950;">Pronóstico <span style="color:#1f6feb;">[1]</span></div>
+        <div class="card-body">Con diagnóstico temprano (antes de los 5 años) y terapia regular de IVIG, los pacientes pueden tener calidad de vida normal y vivir más allá de los 40 años. Sin tratamiento, la mayoría moría antes de los 10 años.</div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Anterior</button>
+        <button class="ibtn primary" onclick="nextSlide()">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SL9: Referencias + Entrar -->
+  <div class="intro-slide" id="sl9">
+    <div class="slide-scene">
+      <div class="vbar-wrap"><div class="vbar-fill" style="width:100%"></div></div>
+      <div class="slide-title">Referencias Bibliográficas</div>
+      <div class="slide-sub">Formato Vancouver</div>
+      <div class="ref-box" style="margin-bottom:12px;">
+        1. Lackey AE, Ahmad F. X-linked agammaglobulinemia. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2026 [cited 2026 May 2]. Available from: https://www.ncbi.nlm.nih.gov/books/NBK549865/<br>
+        2. Topolski M, Stankiewicz P, Collin M, Malinowska I. Revisiting X-linked agammaglobulinemia. J Hum Immunity [Internet]. 2025;1(1):e20250020 [cited 2026 May 2]. Available from: https://rupress.org/jhi/article/1/1/e20250020<br>
+        3. Hernández-Martínez C, et al. Crohn's-like enteritis in X-linked agammaglobulinemia: a case series and systematic review [Internet]. 2021 [cited 2026 May 2]. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8434978/<br>
+        4. International Patient Organisation for Primary Immunodeficiencies (IPOPI). Agammaglobulinemia ligada al cromosoma X [Internet]. 2008 [cited 2026 May 2]. Available from: https://ipopi.org/wp-content/uploads/2017/07/AGAMMAGLOBULINEMIA-LIGADA-AL-CROMOSOMA-X_06.02.08.pdf<br>
+        5. Medscape. X-linked (Bruton) agammaglobulinemia [Internet]. 2024 [cited 2026 May 2]. Available from: https://emedicine.medscape.com/article/1050956-overview<br>
+        6. Roifman CM. The case for adding X-linked agammaglobulinemia to newborn screening. LymphoSign J. 2015;2(2). doi:10.14785/lpsn-2014-0010<br>
+        7. Vaca Yépez CL, Hidalgo Vásconez JL. Agammaglobulinemia ligada al cromosoma X, lo crucial del diagnóstico y tratamiento oportunos. Rev Med-Cient Cambios [Internet]. [cited 2026 May 2]. Available from: https://revistahcam.iess.gob.ec/index.php/cambios/article/view/395/286
+      </div>
+      <div style="background:#0d2818;border:1.5px solid #3fb950;border-radius:10px;padding:12px;text-align:center;margin-bottom:12px;">
+        <div style="color:#3fb950;font-size:14px;font-weight:700;margin-bottom:5px;">¡Max Ramírez los necesita!</div>
+        <div style="color:#8b949e;font-size:12px;line-height:1.6;">Niño de 4 años llega a urgencias con neumonías recurrentes desde los 8 meses.<br>Su vida depende del diagnóstico. ¿Están listos?</div>
+      </div>
+      <div class="intro-nav">
+        <button class="ibtn" onclick="prevSlide()">← Repasar</button>
+        <button class="ibtn primary" style="font-size:14px;padding:10px 26px;" onclick="startGame()">¡Entrar al hospital! 🏥</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- fin intro -->
+
+<!-- ══════════ SALAS DEL JUEGO ══════════ -->
+
+<!-- SALA 1: URGENCIAS -->
+<div class="screen" id="g-s1">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#8b949e;font-size:10px;margin-left:auto;">Urgencias · Piso 1</span></div>
+  <div class="hud"><span class="hud-txt">🚨 URGENCIAS — Sala 1/6</span><div id="prog1" class="progress-track"></div><span class="hud-score" id="sc1">⭐ 0 pts</span></div>
+  <div class="hospital-room room-er">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#0a1628"/>
+          <rect x="5" y="0" width="102" height="220" fill="none" stroke="#1c2a3a" stroke-width="1" stroke-dasharray="60,10" opacity=".3"/>
+          <rect x="6" y="140" width="100" height="16" rx="4" fill="#1c2a3a" stroke="#30363d" stroke-width="1"/>
+          <rect x="6" y="128" width="100" height="14" rx="3" fill="#2d4a6a"/>
+          <ellipse cx="40" cy="122" rx="11" ry="12" fill="#f5cba7"/>
+          <rect x="16" y="128" width="70" height="8" rx="3" fill="#a8d8ea" opacity=".7"/>
+          <circle cx="36" cy="119" r="1.5" fill="#2c3e50"/><circle cx="45" cy="119" r="1.5" fill="#2c3e50"/>
+          <path d="M36 124 Q40 127 45 124" fill="none" stroke="#f85149" stroke-width="1.2"/>
+          <line x1="93" y1="80" x2="80" y2="128" stroke="#a8d8ea" stroke-width="1" stroke-dasharray="3"/>
+          <ellipse cx="93" cy="74" rx="8" ry="12" fill="#a8d8ea" opacity=".6" stroke="#58a6ff" stroke-width="1"/>
+          <text x="56" y="162" text-anchor="middle" fill="#f85149" font-size="9" font-weight="600">Max Ramírez</text>
+          <text x="56" y="173" text-anchor="middle" fill="#8b949e" font-size="8">4 años · Urgencias</text>
+          <ellipse cx="18" cy="88" rx="10" ry="11" fill="#f5cba7"/>
+          <rect x="10" y="97" width="16" height="20" rx="3" fill="#fff"/>
+          <rect x="6" y="99" width="8" height="14" rx="2" fill="#fff"/>
+          <rect x="18" y="99" width="8" height="14" rx="2" fill="#fff"/>
+          <rect x="12" y="115" width="4" height="13" rx="2" fill="#2c3e50"/>
+          <rect x="18" y="115" width="4" height="13" rx="2" fill="#2c3e50"/>
+          <rect x="9" y="80" width="18" height="12" rx="7" fill="#2c3e50"/>
+          <circle cx="14" cy="86" r="1.5" fill="#fff"/><circle cx="22" cy="86" r="1.5" fill="#fff"/>
+          <rect x="12" y="101" width="8" height="2.5" rx="1" fill="#f85149"/>
+          <text x="18" y="205" text-anchor="middle" fill="#58a6ff" font-size="8">Dr. Torres</text>
+          <ellipse cx="93" cy="88" rx="10" ry="11" fill="#deb887"/>
+          <rect x="85" y="97" width="16" height="20" rx="3" fill="#fff"/>
+          <rect x="81" y="99" width="8" height="14" rx="2" fill="#fff"/>
+          <rect x="93" y="99" width="8" height="14" rx="2" fill="#fff"/>
+          <rect x="87" y="115" width="4" height="13" rx="2" fill="#2c3e50"/>
+          <rect x="93" y="115" width="4" height="13" rx="2" fill="#2c3e50"/>
+          <ellipse cx="93" cy="81" rx="9" ry="7" fill="#5c3317"/>
+          <circle cx="89" cy="87" r="1.5" fill="#2c3e50"/><circle cx="97" cy="87" r="1.5" fill="#2c3e50"/>
+          <rect x="87" y="101" width="8" height="2.5" rx="1" fill="#f85149"/>
+          <text x="93" y="205" text-anchor="middle" fill="#58a6ff" font-size="8">Dra. Ruiz</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">🚨 URGENCIAS — Caso Clínico</div>
+        <div class="speech-bubble"><span class="speaker">Dr. Torres:</span>"Equipo, Max Ramírez, 4 años. Desde los 8 meses: neumonías recurrentes, otitis a repetición, hospitalizaciones frecuentes. Amígdalas no visibles. Sin ganglios palpables. Hermano con el mismo cuadro. ¡Debemos diagnosticarlo!"</div>
+        <div class="info-card">
+          <div class="card-title" style="color:#e3b341;">Paraclínicos de ingreso</div>
+          <div class="card-body"><span class="badge br">IgG: 85 mg/dL (↓↓)</span><span class="badge br">IgM: indetectable</span><span class="badge br">IgA: indetectable</span><span class="badge br">CD19+: &lt;0.1%</span><span class="badge bb">Linfocitos T: normales</span></div>
+        </div>
+        <div class="q-label">❓ Pregunta 1</div>
+        <div class="q-hint">¿Cuál hallazgo al examen físico es MÁS característico de XLA, incluso durante una infección activa? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(1,'a')">A. Hepatoesplenomegalia masiva</button>
+        <button class="opt" onclick="ans(1,'b')">B. Amígdalas y ganglios linfáticos ausentes o rudimentarios</button>
+        <button class="opt" onclick="ans(1,'c')">C. Erupción cutánea generalizada</button>
+        <button class="opt" onclick="ans(1,'d')">D. Linfadenopatía cervical bilateral</button>
+        <div class="feedback" id="fb1"></div>
+        <button class="next-btn" id="nx1" onclick="goRoom(2)">Ir al laboratorio 🔬 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SALA 2: LABORATORIO -->
+<div class="screen" id="g-s2">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#8b949e;font-size:10px;margin-left:auto;">Laboratorio · Piso 2</span></div>
+  <div class="hud"><span class="hud-txt">🔬 LABORATORIO / PATOLOGÍA — Sala 2/6</span><div id="prog2" class="progress-track"></div><span class="hud-score" id="sc2">⭐ 0 pts</span></div>
+  <div class="hospital-room room-lab">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#0a2010"/>
+          <rect x="8" y="18" width="96" height="58" rx="6" fill="rgba(22,27,34,0.9)" stroke="#3fb950" stroke-width="1"/>
+          <circle cx="30" cy="47" r="13" fill="#1c2a3a" stroke="#3fb950" stroke-width="1"/>
+          <circle cx="30" cy="47" r="7" fill="#a371f7" opacity=".5"/>
+          <circle cx="30" cy="47" r="3.5" fill="#a371f7"/>
+          <text x="65" y="34" text-anchor="middle" fill="#3fb950" font-size="7" font-weight="700">Médula ósea</text>
+          <text x="65" y="44" text-anchor="middle" fill="#8b949e" font-size="7">Pre-B: presentes ✓</text>
+          <text x="65" y="54" text-anchor="middle" fill="#f85149" font-size="7">Linf. B maduro: ✗</text>
+          <text x="65" y="63" text-anchor="middle" fill="#f85149" font-size="7">Células plasm.: ✗</text>
+          <rect x="8" y="84" width="96" height="50" rx="6" fill="rgba(22,27,34,0.9)" stroke="#a371f7" stroke-width="1"/>
+          <text x="56" y="96" text-anchor="middle" fill="#a371f7" font-size="7" font-weight="700">Ganglio linfático H&amp;E</text>
+          <ellipse cx="30" cy="118" rx="14" ry="11" fill="#1e1020" stroke="#a371f7" stroke-width="1"/>
+          <text x="30" y="115" text-anchor="middle" fill="#a371f7" font-size="6">GC</text>
+          <text x="30" y="123" text-anchor="middle" fill="#8b949e" font-size="6">atrófico</text>
+          <rect x="50" y="109" width="20" height="16" rx="3" fill="#1c1a3a" stroke="#58a6ff" stroke-width="1"/>
+          <text x="60" y="118" text-anchor="middle" fill="#58a6ff" font-size="6">MTZ</text>
+          <text x="60" y="126" text-anchor="middle" fill="#8b949e" font-size="5">gruesa</text>
+          <rect x="76" y="109" width="20" height="16" rx="3" fill="#1a1a0a" stroke="#e3b341" stroke-width="1"/>
+          <text x="86" y="118" text-anchor="middle" fill="#e3b341" font-size="6">MGZ</text>
+          <text x="86" y="126" text-anchor="middle" fill="#8b949e" font-size="5">no react.</text>
+          <ellipse cx="56" cy="170" rx="10" ry="11" fill="#f5cba7"/>
+          <rect x="48" y="178" width="16" height="18" rx="3" fill="#fff"/>
+          <rect x="44" y="180" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="56" y="180" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="50" y="194" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="56" y="194" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="47" y="162" width="18" height="12" rx="7" fill="#2c3e50"/>
+          <circle cx="52" cy="168" r="1.5" fill="#fff"/><circle cx="60" cy="168" r="1.5" fill="#fff"/>
+          <text x="56" y="212" text-anchor="middle" fill="#3fb950" font-size="8">Dr. Mejía</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">🔬 LABORATORIO DE PATOLOGÍA</div>
+        <div class="speech-bubble"><span class="speaker">Dr. Mejía (Patólogo):</span>"Biopsia de ganglio: tinción H&E muestra centros germinales atróficos, zonas del manto concéntricas gruesas y zonas marginales no reactivas. Médula ósea: Pre-B presentes, ningún Linfocito B maduro." <span style="color:#1f6feb;">[1,6]</span></div>
+        <div class="q-label">❓ Pregunta 2</div>
+        <div class="q-hint">En la médula ósea de Max, ¿qué tipo celular se encontrará PRESENTE? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(2,'a')">A. Linfocitos B maduros CD19+</button>
+        <button class="opt" onclick="ans(2,'b')">B. Células plasmáticas productoras de IgG</button>
+        <button class="opt" onclick="ans(2,'c')">C. Células Pre-B con cadena mu intracitoplasmática</button>
+        <button class="opt" onclick="ans(2,'d')">D. Centros germinales activos</button>
+        <div class="feedback" id="fb2"></div>
+        <div class="q-label" style="margin-top:12px;">❓ Pregunta 3</div>
+        <div class="q-hint">¿Por qué BTK es indispensable para la maduración del Linfocito B? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(3,'a')">A. Activa síntesis de MHC clase II en células B</button>
+        <button class="opt" onclick="ans(3,'b')">B. Señaliza el pre-BCR permitiendo la transición de Linfocito Pre-B a Linfocito B maduro</button>
+        <button class="opt" onclick="ans(3,'c')">C. Produce cadena pesada IgG en el retículo endoplásmico</button>
+        <button class="opt" onclick="ans(3,'d')">D. Activa linfocitos T citotóxicos</button>
+        <div class="feedback" id="fb3"></div>
+        <button class="next-btn" id="nx2" onclick="goRoom(3)">Ir a Radiología 🩻 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SALA 3: RADIOLOGÍA -->
+<div class="screen" id="g-s3">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#8b949e;font-size:10px;margin-left:auto;">Radiología · Piso 3</span></div>
+  <div class="hud"><span class="hud-txt">🩻 RADIOLOGÍA — Sala 3/6</span><div id="prog3" class="progress-track"></div><span class="hud-score" id="sc3">⭐ 0 pts</span></div>
+  <div class="hospital-room room-rx">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#180a28"/>
+          <rect x="6" y="14" width="100" height="120" rx="6" fill="#0d0d1a" stroke="#a371f7" stroke-width="1"/>
+          <ellipse cx="36" cy="74" rx="24" ry="36" fill="#1a1a3a" stroke="#8b949e" stroke-width=".5"/>
+          <ellipse cx="76" cy="74" rx="24" ry="36" fill="#1a1a3a" stroke="#8b949e" stroke-width=".5"/>
+          <path d="M34 40 Q28 64 30 104" fill="none" stroke="#f85149" stroke-width="2" stroke-dasharray="3"/>
+          <path d="M40 40 Q46 64 43 104" fill="none" stroke="#f85149" stroke-width="2" stroke-dasharray="3"/>
+          <ellipse cx="76" cy="85" rx="13" ry="9" fill="#2d1515" stroke="#f85149" stroke-width="1.5"/>
+          <text x="76" y="83" text-anchor="middle" fill="#f85149" font-size="6">Consoli-</text>
+          <text x="76" y="91" text-anchor="middle" fill="#f85149" font-size="6">dación</text>
+          <text x="56" y="126" text-anchor="middle" fill="#f85149" font-size="7">Bronquiectasias + consolidación</text>
+          <ellipse cx="56" cy="164" rx="10" ry="11" fill="#deb887"/>
+          <rect x="48" y="172" width="16" height="18" rx="3" fill="#fff"/>
+          <rect x="44" y="174" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="56" y="174" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="50" y="188" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="56" y="188" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <ellipse cx="56" cy="157" rx="9" ry="7" fill="#5c3317"/>
+          <circle cx="52" cy="163" r="1.5" fill="#2c3e50"/><circle cx="60" cy="163" r="1.5" fill="#2c3e50"/>
+          <text x="56" y="208" text-anchor="middle" fill="#a371f7" font-size="8">Dra. Ruiz</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">🩻 RADIOLOGÍA — Epidemiología y Genética</div>
+        <div class="speech-bubble"><span class="speaker">Dra. Ruiz (Genetista):</span>"La TC de tórax muestra consolidación en el segmento 6 derecho con broncograma aéreo, bronquiectasias circundantes y engrosamiento de la pared bronquial. Hallazgo clásico de XLA sin tratamiento oportuno. La madre de Max es portadora asintomática." <span style="color:#1f6feb;">[1,7]</span></div>
+        <div class="stat-row">
+          <div class="stat-box"><div class="stat-val" style="font-size:11px;">1:100.000–200.000</div><div class="stat-lbl">Incidencia global <span style="color:#1f6feb;">[1]</span></div></div>
+          <div class="stat-box"><div class="stat-val" style="color:#f85149;">Solo ♂</div><div class="stat-lbl">Varones afectados</div></div>
+          <div class="stat-box"><div class="stat-val" style="color:#e3b341;font-size:13px;">2,5 años</div><div class="stat-lbl">Edad media Dx <span style="color:#1f6feb;">[1]</span></div></div>
+          <div class="stat-box"><div class="stat-val" style="color:#a371f7;font-size:11px;">Subregistro</div><div class="stat-lbl">Colombia <span style="color:#1f6feb;">[4]</span></div></div>
+        </div>
+        <div class="q-label">❓ Pregunta 4</div>
+        <div class="q-hint">El hermano de Max está enfermo. La madre y la hermana están sanas. ¿Cuál patrón explica esto? <span style="color:#1f6feb;">[1,4]</span></div>
+        <button class="opt" onclick="ans(4,'a')">A. Autosómico dominante — cualquier género</button>
+        <button class="opt" onclick="ans(4,'b')">B. Recesivo ligado al X — varones enfermos, mujeres portadoras asintomáticas</button>
+        <button class="opt" onclick="ans(4,'c')">C. Autosómico recesivo — ambos sexos por igual</button>
+        <button class="opt" onclick="ans(4,'d')">D. Herencia mitocondrial materna</button>
+        <div class="feedback" id="fb4"></div>
+        <div class="q-label" style="margin-top:10px;">❓ Pregunta 5</div>
+        <div class="q-hint">¿Cuál es la complicación pulmonar crónica más frecuente en XLA sin tratamiento adecuado? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(5,'a')">A. Asma bronquial alérgica</button>
+        <button class="opt" onclick="ans(5,'b')">B. Fibrosis quística</button>
+        <button class="opt" onclick="ans(5,'c')">C. Bronquiectasias por infecciones bacterianas repetidas</button>
+        <button class="opt" onclick="ans(5,'d')">D. Hipertensión pulmonar primaria</button>
+        <div class="feedback" id="fb5"></div>
+        <button class="next-btn" id="nx3" onclick="goRoom(4)">Ir a UCI 🏥 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SALA 4: UCI -->
+<div class="screen" id="g-s4">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#8b949e;font-size:10px;margin-left:auto;">UCI · Piso 4</span></div>
+  <div class="hud"><span class="hud-txt">🚑 UCI — Sala 4/6</span><div id="prog4" class="progress-track"></div><span class="hud-score" id="sc4">⭐ 0 pts</span></div>
+  <div class="hospital-room room-icu">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#281008"/>
+          <rect x="6" y="10" width="100" height="48" rx="5" fill="rgba(22,27,34,0.9)" stroke="#e3b341" stroke-width="1"/>
+          <text x="56" y="22" text-anchor="middle" fill="#e3b341" font-size="8" font-weight="700">MONITOR UCI</text>
+          <polyline points="10,44 20,44 25,29 30,56 35,44 45,44 50,36 55,52 60,44 70,44 75,38 80,52 85,44 102,44" fill="none" stroke="#3fb950" stroke-width="1.5"/>
+          <rect x="6" y="146" width="100" height="15" rx="4" fill="#1c2a3a" stroke="#30363d" stroke-width="1"/>
+          <rect x="6" y="134" width="100" height="14" rx="3" fill="#2d4a6a"/>
+          <ellipse cx="40" cy="129" rx="11" ry="12" fill="#f5cba7"/>
+          <rect x="16" y="134" width="70" height="8" rx="3" fill="#a8d8ea" opacity=".7"/>
+          <circle cx="36" cy="126" r="1.5" fill="#2c3e50"/><circle cx="45" cy="126" r="1.5" fill="#2c3e50"/>
+          <path d="M36 131 Q40 134 45 131" fill="none" stroke="#f85149" stroke-width="1.2"/>
+          <ellipse cx="56" cy="96" rx="10" ry="11" fill="#f5cba7"/>
+          <rect x="48" y="104" width="16" height="18" rx="3" fill="#fff"/>
+          <rect x="44" y="106" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="56" y="106" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="50" y="120" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="56" y="120" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="47" y="88" width="18" height="12" rx="7" fill="#2c3e50"/>
+          <circle cx="52" cy="94" r="1.5" fill="#fff"/><circle cx="60" cy="94" r="1.5" fill="#fff"/>
+          <text x="56" y="172" text-anchor="middle" fill="#e3b341" font-size="8">Dr. Torres</text>
+          <text x="56" y="185" text-anchor="middle" fill="#f85149" font-size="8">Max crítico!</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">🚑 UCI — Fisiopatología y Manifestaciones</div>
+        <div class="speech-bubble"><span class="speaker">Dr. Torres (UCI):</span>"Max desarrolló meningoencefalitis por enterovirus — complicación neurológica grave de XLA. Sin IgG, los enterovirus no son neutralizados y producen infección crónica del SNC. Debemos entender toda la cascada para tratarlo correctamente." <span style="color:#1f6feb;">[1]</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;">
+          <div style="background:rgba(26,8,8,0.8);border-left:3px solid #f85149;border-radius:0 6px 6px 0;padding:6px 8px;"><div style="color:#f85149;font-size:10px;font-weight:700;">🫁 Respiratorio</div><div style="color:#8b949e;font-size:10px;">Neumonías · Sinusitis · Otitis · Bronquiectasias</div></div>
+          <div style="background:rgba(8,8,26,0.8);border-left:3px solid #a371f7;border-radius:0 6px 6px 0;padding:6px 8px;"><div style="color:#a371f7;font-size:10px;font-weight:700;">🧠 Neurológico</div><div style="color:#8b949e;font-size:10px;">Meningoencefalitis crónica por enterovirus</div></div>
+          <div style="background:rgba(26,26,8,0.8);border-left:3px solid #e3b341;border-radius:0 6px 6px 0;padding:6px 8px;"><div style="color:#e3b341;font-size:10px;font-weight:700;">🦴 Articular/GI</div><div style="color:#8b949e;font-size:10px;">Artritis séptica · Aséptica · Diarrea (Giardia)</div></div>
+          <div style="background:rgba(8,26,8,0.8);border-left:3px solid #3fb950;border-radius:0 6px 6px 0;padding:6px 8px;"><div style="color:#3fb950;font-size:10px;font-weight:700;">🦠 Agentes</div><div style="color:#8b949e;font-size:10px;">S. pneumoniae · S. aureus · H. influenzae · Enterovirus</div></div>
+        </div>
+        <div class="q-label">❓ Pregunta 6</div>
+        <div class="q-hint">¿Por qué la meningoencefalitis por enterovirus es especialmente grave en XLA? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(6,'a')">A. Los linfocitos T no pueden combatir enterovirus</button>
+        <button class="opt" onclick="ans(6,'b')">B. Sin IgG neutralizante, los enterovirus producen infección crónica y progresiva del SNC</button>
+        <button class="opt" onclick="ans(6,'c')">C. Los enterovirus destruyen la médula ósea</button>
+        <button class="opt" onclick="ans(6,'d')">D. Por exceso de inflamación mediada por anticuerpos</button>
+        <div class="feedback" id="fb6"></div>
+        <div class="q-label" style="margin-top:10px;">❓ Pregunta 7</div>
+        <div class="q-hint">¿Cuál microorganismo es causa MÁS típica de infección grave en XLA? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(7,'a')">A. Mycobacterium tuberculosis</button>
+        <button class="opt" onclick="ans(7,'b')">B. Candida albicans</button>
+        <button class="opt" onclick="ans(7,'c')">C. Streptococcus pneumoniae (bacteria encapsulada)</button>
+        <button class="opt" onclick="ans(7,'d')">D. Virus de Epstein-Barr</button>
+        <div class="feedback" id="fb7"></div>
+        <button class="next-btn" id="nx4" onclick="goRoom(5)">Ir a Tratamiento 💉 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SALA 5: TRATAMIENTO -->
+<div class="screen" id="g-s5">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#8b949e;font-size:10px;margin-left:auto;">Farmacia/Tratamiento · Piso 5</span></div>
+  <div class="hud"><span class="hud-txt">💉 TRATAMIENTO — Sala 5/6</span><div id="prog5" class="progress-track"></div><span class="hud-score" id="sc5">⭐ 0 pts</span></div>
+  <div class="hospital-room room-tx">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#081828"/>
+          <rect x="6" y="16" width="100" height="8" rx="2" fill="#30363d"/>
+          <ellipse cx="28" cy="16" rx="10" ry="14" fill="#a8d8ea" opacity=".7" stroke="#58a6ff" stroke-width="1"/>
+          <text x="28" y="18" text-anchor="middle" fill="#0a1a28" font-size="7" font-weight="700">IVIG</text>
+          <ellipse cx="56" cy="16" rx="10" ry="14" fill="#a8d8ea" opacity=".7" stroke="#58a6ff" stroke-width="1"/>
+          <text x="56" y="18" text-anchor="middle" fill="#0a1a28" font-size="7" font-weight="700">SCIG</text>
+          <ellipse cx="84" cy="16" rx="10" ry="14" fill="#fdebd0" opacity=".7" stroke="#e3b341" stroke-width="1"/>
+          <text x="84" y="18" text-anchor="middle" fill="#28150a" font-size="7" font-weight="700">ATB</text>
+          <rect x="6" y="143" width="100" height="15" rx="4" fill="#1c2a3a" stroke="#30363d" stroke-width="1"/>
+          <rect x="6" y="131" width="100" height="14" rx="3" fill="#2d4a6a"/>
+          <ellipse cx="40" cy="126" rx="11" ry="12" fill="#f5cba7"/>
+          <rect x="16" y="131" width="70" height="8" rx="3" fill="#a8d8ea" opacity=".7"/>
+          <circle cx="36" cy="123" r="1.5" fill="#2c3e50"/><circle cx="45" cy="123" r="1.5" fill="#2c3e50"/>
+          <path d="M36 128 Q40 131 45 128" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+          <ellipse cx="18" cy="93" rx="10" ry="11" fill="#f5cba7"/>
+          <rect x="10" y="101" width="16" height="18" rx="3" fill="#fff"/>
+          <rect x="6" y="103" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="18" y="103" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="12" y="117" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="18" y="117" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="9" y="85" width="18" height="12" rx="7" fill="#2c3e50"/>
+          <circle cx="14" cy="91" r="1.5" fill="#fff"/><circle cx="22" cy="91" r="1.5" fill="#fff"/>
+          <path d="M14 96 Q18 100 22 96" fill="none" stroke="#fff" stroke-width="1"/>
+          <ellipse cx="93" cy="93" rx="10" ry="11" fill="#deb887"/>
+          <rect x="85" y="101" width="16" height="18" rx="3" fill="#fff"/>
+          <rect x="81" y="103" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="93" y="103" width="8" height="13" rx="2" fill="#fff"/>
+          <rect x="87" y="117" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <rect x="93" y="117" width="4" height="12" rx="2" fill="#1c2a3a"/>
+          <ellipse cx="93" cy="86" rx="9" ry="7" fill="#5c3317"/>
+          <circle cx="89" cy="92" r="1.5" fill="#2c3e50"/><circle cx="97" cy="92" r="1.5" fill="#2c3e50"/>
+          <path d="M89 97 Q93 101 97 97" fill="none" stroke="#2c3e50" stroke-width="1"/>
+          <text x="56" y="172" text-anchor="middle" fill="#3fb950" font-size="8">Max mejorando!</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">💉 SALA DE TRATAMIENTO</div>
+        <div class="speech-bubble"><span class="speaker">Dra. Ruiz:</span>"Max está respondiendo. El tratamiento es de por vida. Dosis establecida de IVIG: 400–800 mg/kg cada 3–4 semanas para mantener valle de IgG superior a 5 g/L. En bronquiectasias o meningoencefalitis refractaria puede requerirse ajuste de dosis." <span style="color:#1f6feb;">[1]</span></div>
+        <div class="info-card">
+          <div class="card-title" style="color:#58a6ff;">Tratamiento XLA <span style="color:#1f6feb;">[1]</span></div>
+          <div class="card-body"><span class="badge bb">IVIG o SCIG de por vida</span><span class="badge bb">400–800 mg/kg c/3–4 semanas</span><span class="badge bg">Meta: Valle IgG &gt; 5 g/L</span><span class="badge br">NO vacunas vivas (OPV, MMR, varicela, BCG, rotavirus)</span><span class="badge by">ATB profilácticos y terapéuticos</span></div>
+        </div>
+        <div class="q-label">❓ Pregunta 8</div>
+        <div class="q-hint">¿Cuál es la dosis establecida de IVIG/SCIG y la meta de valle de IgG en XLA? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(8,'a')">A. 100–200 mg/kg c/semana, meta IgG &gt; 1 g/L</button>
+        <button class="opt" onclick="ans(8,'b')">B. 400–800 mg/kg c/3–4 semanas, meta valle IgG &gt; 5 g/L</button>
+        <button class="opt" onclick="ans(8,'c')">C. 1000 mg/kg dosis única anual, meta IgG &gt; 10 g/L</button>
+        <button class="opt" onclick="ans(8,'d')">D. 50 mg/kg diario, meta IgG normal para la edad</button>
+        <div class="feedback" id="fb8"></div>
+        <div class="q-label" style="margin-top:10px;">❓ Pregunta 9</div>
+        <div class="q-hint">¿Por qué las vacunas vivas están contraindicadas en XLA? <span style="color:#1f6feb;">[1]</span></div>
+        <button class="opt" onclick="ans(9,'a')">A. Generan reacción alérgica grave</button>
+        <button class="opt" onclick="ans(9,'b')">B. Sin anticuerpos, el agente vivo vacunal puede replicarse sin control y causar enfermedad</button>
+        <button class="opt" onclick="ans(9,'c')">C. Interfieren con la producción de IVIG</button>
+        <button class="opt" onclick="ans(9,'d')">D. No están contraindicadas, son el pilar del tratamiento</button>
+        <div class="feedback" id="fb9"></div>
+        <button class="next-btn" id="nx5" onclick="goRoom(6)">Alta de Max 🏆 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SALA 6: ALTA -->
+<div class="screen" id="g-s6">
+  <div class="hosp-banner"><span class="hosp-cross">✚</span><span class="hosp-name">HOSPITAL CLÍNICO UNIVERSITARIO</span><span style="color:#3fb950;font-size:10px;margin-left:auto;">Alta Médica 🏆</span></div>
+  <div class="hud"><span class="hud-txt">🏆 ALTA MÉDICA — Sala 6/6</span><div id="prog6" class="progress-track"></div><span class="hud-score" id="sc6">⭐ 0 pts</span></div>
+  <div class="hospital-room room-exit">
+    <div class="flex-row">
+      <div style="flex:0 0 auto;">
+        <svg width="112" height="220" viewBox="0 0 112 220">
+          <rect x="0" y="0" width="112" height="220" rx="8" fill="#082010"/>
+          <text x="56" y="20" text-anchor="middle" fill="#3fb950" font-size="12" font-weight="700">🏥 ALTA</text>
+          <ellipse cx="56" cy="58" rx="16" ry="18" fill="#f5cba7"/>
+          <rect x="42" y="73" width="28" height="36" rx="5" fill="#3498db"/>
+          <rect x="32" y="76" width="14" height="26" rx="4" fill="#3498db"/>
+          <rect x="66" y="76" width="14" height="26" rx="4" fill="#3498db"/>
+          <rect x="44" y="101" width="10" height="22" rx="3" fill="#2c3e50"/>
+          <rect x="58" y="101" width="10" height="22" rx="3" fill="#2c3e50"/>
+          <rect x="39" y="43" width="34" height="20" rx="10" fill="#2c3e50"/>
+          <circle cx="49" cy="53" r="2.5" fill="#fff"/><circle cx="63" cy="53" r="2.5" fill="#fff"/>
+          <path d="M48 60 Q56 65 64 60" fill="none" stroke="#2c3e50" stroke-width="2" stroke-linecap="round"/>
+          <ellipse cx="18" cy="98" rx="9" ry="10" fill="#f5cba7"/>
+          <rect x="11" y="106" width="14" height="17" rx="3" fill="#fff"/>
+          <rect x="7" y="108" width="7" height="11" rx="2" fill="#fff"/>
+          <rect x="19" y="108" width="7" height="11" rx="2" fill="#fff"/>
+          <rect x="13" y="121" width="4" height="11" rx="2" fill="#1c2a3a"/>
+          <rect x="19" y="121" width="4" height="11" rx="2" fill="#1c2a3a"/>
+          <rect x="10" y="91" width="16" height="11" rx="6" fill="#2c3e50"/>
+          <circle cx="15" cy="97" r="1.5" fill="#fff"/><circle cx="21" cy="97" r="1.5" fill="#fff"/>
+          <path d="M15 102 Q18 105 21 102" fill="none" stroke="#fff" stroke-width="1"/>
+          <ellipse cx="94" cy="98" rx="9" ry="10" fill="#deb887"/>
+          <rect x="87" y="106" width="14" height="17" rx="3" fill="#fff"/>
+          <rect x="83" y="108" width="7" height="11" rx="2" fill="#fff"/>
+          <rect x="95" y="108" width="7" height="11" rx="2" fill="#fff"/>
+          <rect x="89" y="121" width="4" height="11" rx="2" fill="#1c2a3a"/>
+          <rect x="95" y="121" width="4" height="11" rx="2" fill="#1c2a3a"/>
+          <ellipse cx="94" cy="91" rx="8" ry="6" fill="#5c3317"/>
+          <circle cx="90" cy="97" r="1.5" fill="#2c3e50"/><circle cx="98" cy="97" r="1.5" fill="#2c3e50"/>
+          <path d="M90 102 Q94 105 98 102" fill="none" stroke="#2c3e50" stroke-width="1"/>
+          <text x="56" y="158" text-anchor="middle" fill="#f1c40f" font-size="10" font-weight="700">Max curado!</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:175px;">
+        <div class="room-header">🏆 ALTA MÉDICA — Pregunta Final</div>
+        <div class="speech-bubble"><span class="speaker">Dr. Torres:</span>"¡Max está estable con IVIG! Antes del alta, una última pregunta de síntesis. Demuestren que integran toda la patología."</div>
+        <div class="info-card" style="margin-bottom:10px;">
+          <div class="card-title" style="color:#3fb950;">Resumen XLA — Enfermedad de Bruton</div>
+          <div class="card-body"><span class="badge bb">Gen BTK — Xq21.3–Xq22</span><span class="badge br">Solo varones afectados</span><span class="badge bp">Linfocito Pre-B bloqueado</span><span class="badge bg">IVIG 400–800 mg/kg c/3–4 sem</span><span class="badge br">Sin vacunas vivas</span><span class="badge by">Valle IgG meta &gt; 5 g/L</span></div>
+        </div>
+        <div class="q-label">❓ Pregunta FINAL — Síntesis</div>
+        <div class="q-hint">¿Cuál afirmación sobre XLA es INCORRECTA? <span style="color:#1f6feb;">[1,4]</span></div>
+        <button class="opt" onclick="ans(10,'a')">A. Los linfocitos T circulantes son normales en número y función</button>
+        <button class="opt" onclick="ans(10,'b')">B. Las mujeres portadoras heterocigotas presentan la misma clínica que los varones afectados</button>
+        <button class="opt" onclick="ans(10,'c')">C. El debut clínico ocurre entre los 6–9 meses al agotarse la IgG materna</button>
+        <button class="opt" onclick="ans(10,'d')">D. S. pneumoniae y H. influenzae son los gérmenes más frecuentes en XLA</button>
+        <div class="feedback" id="fb10"></div>
+        <button class="next-btn" id="nx6" onclick="showFinal()">Ver resultado final 🎉</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PANTALLA FINAL -->
+<div class="screen hosp-bg" id="g-final">
+  <div style="min-height:600px;padding:20px;display:flex;flex-direction:column;align-items:center;">
+    <svg width="300" height="180" viewBox="0 0 300 180" style="margin-bottom:14px;">
+      <rect x="50" y="20" width="200" height="150" rx="14" fill="rgba(22,27,34,0.97)" stroke="#3fb950" stroke-width="2"/>
+      <rect x="50" y="20" width="200" height="38" rx="12" fill="#238636"/>
+      <rect x="50" y="46" width="200" height="12" fill="#238636"/>
+      <text x="150" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">HOSPITAL CLÍNICO</text>
+      <text x="150" y="76" text-anchor="middle" fill="#3fb950" font-size="11">¡MAX RAMÍREZ FUE DADO</text>
+      <text x="150" y="90" text-anchor="middle" fill="#3fb950" font-size="11">DE ALTA CON ÉXITO!</text>
+      <text x="150" y="108" text-anchor="middle" fill="#8b949e" font-size="10">Dx: Agammaglobulinemia ligada al X</text>
+      <text x="150" y="122" text-anchor="middle" fill="#58a6ff" font-size="10">Tx: IVIG 400–800 mg/kg c/3–4 sem</text>
+      <text x="150" y="136" text-anchor="middle" fill="#8b949e" font-size="10">Meta: Valle IgG &gt; 5 g/L de por vida</text>
+      <ellipse cx="75" cy="85" rx="8" ry="9" fill="#f5cba7"/>
+      <rect x="68" y="92" width="14" height="14" rx="3" fill="#fff"/>
+      <path d="M68 99 Q75 103 82 99" fill="none" stroke="#2c3e50" stroke-width="1"/>
+      <ellipse cx="225" cy="85" rx="8" ry="9" fill="#deb887"/>
+      <rect x="218" y="92" width="14" height="14" rx="3" fill="#fff"/>
+      <path d="M218 99 Q225 103 232 99" fill="none" stroke="#2c3e50" stroke-width="1"/>
+      <ellipse cx="150" cy="152" rx="10" ry="11" fill="#f5cba7"/>
+      <rect x="142" y="160" width="16" height="12" rx="3" fill="#3498db"/>
+      <circle cx="147" cy="150" r="2" fill="#2c3e50"/><circle cx="153" cy="150" r="2" fill="#2c3e50"/>
+      <path d="M146 156 Q150 160 154 156" fill="none" stroke="#2c3e50" stroke-width="1.5"/>
+      <text x="150" y="176" text-anchor="middle" fill="#f1c40f" font-size="11" font-weight="700">¡GRACIAS DOCTORES!</text>
+    </svg>
+    <div id="fin-score" style="color:#e3b341;font-size:20px;font-weight:700;margin-bottom:6px;"></div>
+    <div id="fin-stars" style="font-size:24px;margin-bottom:8px;letter-spacing:4px;color:#f1c40f;"></div>
+    <div id="fin-msg" style="color:#8b949e;font-size:13px;text-align:center;max-width:380px;line-height:1.7;margin-bottom:16px;"></div>
+    <div class="ref-box" style="max-width:460px;width:100%;margin-bottom:16px;">
+      <div style="color:#58a6ff;font-size:11px;font-weight:700;margin-bottom:7px;">Referencias — Formato Vancouver</div>
+      1. Lackey AE, Ahmad F. X-linked agammaglobulinemia. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2026 [cited 2026 May 2]. Available from: https://www.ncbi.nlm.nih.gov/books/NBK549865/<br>
+      2. Topolski M, Stankiewicz P, Collin M, Malinowska I. Revisiting X-linked agammaglobulinemia. J Hum Immunity [Internet]. 2025;1(1):e20250020 [cited 2026 May 2]. Available from: https://rupress.org/jhi/article/1/1/e20250020<br>
+      3. Hernández-Martínez C, et al. Crohn's-like enteritis in X-linked agammaglobulinemia: a case series and systematic review [Internet]. 2021 [cited 2026 May 2]. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8434978/<br>
+      4. International Patient Organisation for Primary Immunodeficiencies (IPOPI). Agammaglobulinemia ligada al cromosoma X [Internet]. 2008 [cited 2026 May 2]. Available from: https://ipopi.org/wp-content/uploads/2017/07/AGAMMAGLOBULINEMIA-LIGADA-AL-CROMOSOMA-X_06.02.08.pdf<br>
+      5. Medscape. X-linked (Bruton) agammaglobulinemia [Internet]. 2024 [cited 2026 May 2]. Available from: https://emedicine.medscape.com/article/1050956-overview<br>
+      6. Roifman CM. The case for adding X-linked agammaglobulinemia to newborn screening. LymphoSign J. 2015;2(2). doi:10.14785/lpsn-2014-0010<br>
+      7. Vaca Yépez CL, Hidalgo Vásconez JL. Agammaglobulinemia ligada al cromosoma X, lo crucial del diagnóstico y tratamiento oportunos. Rev Med-Cient Cambios [Internet]. [cited 2026 May 2]. Available from: https://revistahcam.iess.gob.ec/index.php/cambios/article/view/395/286
+    </div>
+    <button onclick="restartAll()" style="background:#1f6feb;color:#fff;border:none;border-radius:10px;padding:10px 28px;font-size:14px;cursor:pointer;font-weight:600;">Jugar de nuevo</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+var score=0,roomsDone=[],qAnswered={};
+var correct={1:'b',2:'c',3:'b',4:'b',5:'c',6:'b',7:'c',8:'b',9:'b',10:'b'};
+var okMsg={
+  1:"✓ Correcto. Los tejidos linfoides son hipoplásicos en XLA. Las amígdalas son difíciles de visualizar y los ganglios linfáticos no son palpables, incluso durante infección activa. [1]",
+  2:"✓ Correcto. En médula ósea hay células Pre-B con cadena mu intracitoplasmática. La maduración se detiene ahí y no hay Linfocitos B maduros en sangre periférica. [1]",
+  3:"✓ Correcto. BTK actúa como transductor de señal que activa el complejo pre-BCR, impulsando las etapas finales de maduración del Linfocito B. Sin BTK, el Linfocito Pre-B no se diferencia en Linfocito B maduro. [1]",
+  4:"✓ Correcto. Patrón recesivo ligado al X: varones hemicigotos con una copia mutada del gen BTK desarrollan la enfermedad. Mujeres heterocigotas con una copia funcional son portadoras asintomáticas. [1,4]",
+  5:"✓ Correcto. Los episodios repetidos de neumonía aguda pueden culminar en enfermedad pulmonar crónica con bronquiectasias, que pueden reducir la esperanza de vida. [1]",
+  6:"✓ Correcto. Sin IgG neutralizante, los enterovirus no pueden ser controlados y producen infección crónica y progresiva del SNC, que puede ser fatal en XLA. [1]",
+  7:"✓ Correcto. Sin anticuerpos para opsonización, los pacientes con XLA son especialmente vulnerables a bacterias encapsuladas como S. pneumoniae, S. aureus y H. influenzae. [1]",
+  8:"✓ Correcto. Dosis establecida: 400–800 mg/kg cada 3–4 semanas para mantener un valle de IgG superior a 5 g/L. Puede requerirse ajuste en bronquiectasias o infecciones refractarias. [1]",
+  9:"✓ Correcto. Sin anticuerpos para neutralizarlos, los agentes vivos vacunales (OPV, MMR, varicela, BCG, rotavirus) pueden replicarse sin control y causar la enfermedad. [1]",
+  10:"✓ Correcto — esa es la INCORRECTA. Las mujeres portadoras heterocigotas tienen una copia funcional del gen BTK. Sus Linfocitos B maduran normalmente y son completamente asintomáticas. [1,4]"
+};
+var errMsg={
+  1:"✗ Incorrecto. XLA no produce hepatoesplenomegalia por linfocitos B. El hallazgo característico es la ausencia de tejido linfoide (amígdalas rudimentarias, ganglios no palpables) incluso en infección activa. [1]",
+  2:"✗ Incorrecto. Las células plasmáticas y los Linfocitos B maduros están completamente ausentes. Lo que SÍ hay en médula ósea son células Pre-B con cadena mu intracitoplasmática. [1]",
+  3:"✗ Incorrecto. BTK no actúa sobre T ni sintetiza IgG. Su función es señalizar el pre-BCR en el Linfocito Pre-B para que complete la maduración hacia Linfocito B maduro. [1]",
+  4:"✗ Incorrecto. El patrón autosómico afectaría a ambos sexos. La herencia recesiva ligada al X explica que solo los varones hemicigotos desarrollen XLA. [1]",
+  5:"✗ Incorrecto. Las bronquiectasias son la complicación pulmonar crónica característica, producidas por infecciones bacterianas recurrentes no tratadas oportunamente. [1]",
+  6:"✗ Incorrecto. Los enterovirus son virus. El problema específico de XLA es la ausencia de IgG neutralizante, no una falla de linfocitos T. [1]",
+  7:"✗ Incorrecto. XLA es especialmente vulnerable a bacterias encapsuladas como S. pneumoniae que requieren opsonización anticuerpo-dependiente para ser eliminadas. [1]",
+  8:"✗ Incorrecto. La dosis establecida según StatPearls es 400–800 mg/kg cada 3–4 semanas, con meta de valle de IgG superior a 5 g/L. [1]",
+  9:"✗ Incorrecto. Las vacunas vivas están contraindicadas porque sin anticuerpos el agente vivo puede replicarse sin control. No hay relación con alergia ni con la IVIG. [1]",
+  10:"✗ Incorrecto. Esa afirmación es correcta. La INCORRECTA es la B: las mujeres portadoras heterocigotas son completamente asintomáticas gracias a su copia funcional del gen BTK. [1,4]"
+};
+var roomMap={1:1,2:2,3:2,4:3,5:3,6:4,7:4,8:5,9:5,10:6};
+var roomQuests={1:[1],2:[2,3],3:[4,5],4:[6,7],5:[8,9],6:[10]};
+var roomNext={1:'nx1',2:'nx2',3:'nx3',4:'nx4',5:'nx5',6:'nx6'};
+
+function updateScore(){for(var r=1;r<=6;r++){var e=document.getElementById('sc'+r);if(e)e.textContent='⭐ '+score+' pts';}}
+function updateProgress(room){for(var r=1;r<=6;r++){var el=document.getElementById('prog'+r);if(!el)continue;var h='';for(var i=1;i<=6;i++){var c='step-dot';if(roomsDone.indexOf(i)>=0)c+=' done';else if(i===r)c+=' active';h+='<div class="'+c+'">'+(roomsDone.indexOf(i)>=0?'✓':i)+'</div>';}el.innerHTML=h;}}
+function checkRoomDone(room){var qs=roomQuests[room],all=true;for(var i=0;i<qs.length;i++){if(!qAnswered[qs[i]])all=false;}if(all&&roomsDone.indexOf(room)<0){roomsDone.push(room);var b=document.getElementById(roomNext[room]);if(b)b.classList.add('show');updateProgress(room);}}
+function ans(q,choice){if(qAnswered[q])return;var room=roomMap[q];var fb=document.getElementById('fb'+q);if(!fb)return;var opts=[];var node=fb.previousElementSibling;while(node&&node.classList&&node.classList.contains('opt')){opts.unshift(node);node=node.previousElementSibling;}opts.forEach(function(b){b.disabled=true;});var idx={'a':0,'b':1,'c':2,'d':3}[choice];if(opts[idx])opts[idx].classList.add(choice===correct[q]?'correct':'wrong');fb.className=choice===correct[q]?'feedback ok':'feedback err';fb.textContent=choice===correct[q]?okMsg[q]:errMsg[q];if(choice===correct[q])score+=100;else score+=10;qAnswered[q]=true;updateScore();checkRoomDone(room);}
+function goRoom(n){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});document.getElementById('g-s'+n).classList.add('active');updateProgress(n);updateScore();}
+function showFinal(){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});document.getElementById('g-final').classList.add('active');var p=score/1000;document.getElementById('fin-score').textContent='Puntaje final: '+score+' / 1000 pts';document.getElementById('fin-stars').textContent=p>=.9?'★★★★★':p>=.7?'★★★★☆':p>=.5?'★★★☆☆':'★★☆☆☆';document.getElementById('fin-msg').textContent=p>=.9?'¡Excelente! Son inmunólogos de primer nivel. Max está en las mejores manos.':p>=.7?'¡Muy bien! Dominan la XLA. Repas en los detalles terapéuticos.':'Buen esfuerzo. Revisen especialmente fisiopatología y tratamiento.';}
+var currentSlide=0,totalSlides=10;
+function nextSlide(){document.getElementById('sl'+currentSlide).classList.remove('active');currentSlide++;if(currentSlide>=totalSlides){startGame();return;}document.getElementById('sl'+currentSlide).classList.add('active');}
+function prevSlide(){if(currentSlide<=0)return;document.getElementById('sl'+currentSlide).classList.remove('active');currentSlide--;document.getElementById('sl'+currentSlide).classList.add('active');}
+function startGame(){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});document.getElementById('g-s1').classList.add('active');updateProgress(1);}
+function restartAll(){score=0;roomsDone=[];qAnswered={};currentSlide=0;document.querySelectorAll('.opt').forEach(function(b){b.disabled=false;b.className='opt';});document.querySelectorAll('.feedback').forEach(function(f){f.className='feedback';f.textContent='';});document.querySelectorAll('.next-btn').forEach(function(n){n.className='next-btn';});document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});document.getElementById('intro-screen').classList.add('active');document.getElementById('sl0').classList.add('active');updateScore();}
+</script>
+</body>
+</html>
